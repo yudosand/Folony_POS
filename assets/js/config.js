@@ -1,0 +1,25 @@
+export const APP_CONFIG = {
+  APP_NAME: 'Foloni POS Demo',
+  APP_SHORT_NAME: 'Foloni POS',
+  CURRENCY: 'IDR',
+  DEFAULT_STORE_NAME: 'Warung Yudo',
+  DEFAULT_STORE_ADDRESS: 'Jl. Demo POS No. 1',
+  DEFAULT_STORE_PHONE: '0812-3456-7890',
+  DEFAULT_INVOICE_FOOTER: 'Powered by Foloni - Aplikasi Kasir Demo',
+  TOKEN_MAX_AGE_HOURS: 24,
+  USE_MOCK_AUTH: true,
+  API_BASE_URL: '',
+  AUTH_ENDPOINTS: {
+    LOGIN: '/login',
+    REGISTER: '/register',
+  },
+  STORAGE_KEYS: {
+    SESSION: 'foloni_pos_session',
+    USERS: 'foloni_pos_users',
+    PRODUCTS: 'foloni_pos_products',
+    CART: 'foloni_pos_cart',
+    TRANSACTIONS: 'foloni_pos_transactions',
+    SETTINGS: 'foloni_pos_settings',
+    SEQUENCE: 'foloni_pos_sequence',
+  },
+};

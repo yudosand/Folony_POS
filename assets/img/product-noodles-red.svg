@@ -1,0 +1,11 @@
+<svg width="320" height="320" viewBox="0 0 320 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="320" height="320" rx="36" fill="#F4E7DF"/>
+<rect x="38" y="92" width="244" height="140" rx="18" fill="#E4453C"/>
+<rect x="38" y="116" width="244" height="92" rx="6" fill="#FAE7A9"/>
+<rect x="56" y="136" width="118" height="18" rx="9" fill="#F36C27"/>
+<rect x="56" y="164" width="92" height="12" rx="6" fill="#C35C1E"/>
+<circle cx="236" cy="162" r="34" fill="#F36C27"/>
+<path d="M218 156C231 146 245 146 256 156" stroke="#FFF4E6" stroke-width="8" stroke-linecap="round"/>
+<path d="M214 170C227 160 243 160 260 170" stroke="#FFF4E6" stroke-width="8" stroke-linecap="round"/>
+<text x="58" y="109" fill="white" font-size="22" font-family="Arial" font-weight="700">INSTANT</text>
+</svg>
