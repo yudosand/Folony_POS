@@ -2,7 +2,142 @@ import { APP_CONFIG } from '../config.js';
 
 const FOLONI_LOGO = './assets/img/logo-foloni.png';
 import { topHeader, bottomNav, productGridCard, productListRow, cartRow, historyRow, emptyState } from './components.js';
-import { currency, dateTimeLong, dateTimeShort, compactNumber } from '../utils/formatters.js';
+import { currency, dateTimeLong, dateTimeShort, compactNumber, paymentMethodLabel, paymentStatusLabel } from '../utils/formatters.js';
+
+const paymentMethods = [
+  { key: 'cash', label: 'Tunai', note: 'Hitung uang dibayar dan kembalian secara otomatis.' },
+  { key: 'non_cash', label: 'Non Tunai', note: 'Cocok untuk QRIS, transfer, kartu, atau e-wallet.' },
+  { key: 'split', label: 'Split Payment', note: 'Gabungkan pembayaran tunai dan non tunai dalam satu transaksi.' },
+];
+
+const renderPaymentResult = (paymentSummary) => {
+  const hasDue = Number(paymentSummary.dueAmount || 0) > 0;
+  const hasChange = Number(paymentSummary.changeAmount || 0) > 0;
+  const label = hasDue ? 'Kurang Bayar' : hasChange ? 'Kembalian' : 'Status Pembayaran';
+  const value = hasDue
+    ? currency(paymentSummary.dueAmount)
+    : hasChange
+      ? currency(paymentSummary.changeAmount)
+      : paymentStatusLabel(paymentSummary.paymentStatus);
+
+  return `
+    <div class="payment-result ${hasDue ? 'due' : ''}">
+      <div class="payment-result-title" data-payment-output="result-label">${label}</div>
+      <div class="payment-result-value" data-payment-output="result-value">${value}</div>
+    </div>
+  `;
+};
+
+const renderPaymentFields = ({ totals, paymentMethod, paymentDraft, paymentSummary }) => {
+  if (paymentMethod === 'non_cash') {
+    return `
+      <div class="payment-detail-card mb-4">
+        <div class="payment-detail-row">
+          <div>
+            <div class="item-meta-title">Total Tagihan</div>
+            <div class="item-meta-sub">Pembayaran non tunai dianggap lunas penuh.</div>
+          </div>
+          <div class="item-meta-title">${currency(totals.subtotal)}</div>
+        </div>
+        <div class="payment-detail-row">
+          <div class="item-meta-title">Total Dibayar</div>
+          <div class="item-meta-title" data-payment-output="amount-paid">${currency(paymentSummary.amountPaid)}</div>
+        </div>
+        ${renderPaymentResult(paymentSummary)}
+      </div>
+    `;
+  }
+
+  if (paymentMethod === 'split') {
+    return `
+      <div class="payment-detail-card mb-4">
+        <div class="payment-detail-row">
+          <div>
+            <div class="item-meta-title">Total Tagihan</div>
+            <div class="item-meta-sub">Masukkan nominal tunai dan non tunai.</div>
+          </div>
+          <div class="item-meta-title">${currency(totals.subtotal)}</div>
+        </div>
+        <div class="payment-detail-row payment-detail-row-stack">
+          <label class="form-label mb-1">Bayar Tunai</label>
+          <div class="payment-input-wrap">
+            <span class="payment-input-prefix">Rp</span>
+            <input class="form-control payment-money-input" type="text" inputmode="numeric" placeholder="0" data-payment-input="splitCash" value="${paymentDraft.splitCash ? Number(paymentDraft.splitCash).toLocaleString('id-ID') : ''}">
+          </div>
+        </div>
+        <div class="payment-detail-row payment-detail-row-stack">
+          <label class="form-label mb-1">Bayar Non Tunai</label>
+          <div class="payment-input-wrap">
+            <span class="payment-input-prefix">Rp</span>
+            <input class="form-control payment-money-input" type="text" inputmode="numeric" placeholder="0" data-payment-input="splitNonCash" value="${paymentDraft.splitNonCash ? Number(paymentDraft.splitNonCash).toLocaleString('id-ID') : ''}">
+          </div>
+        </div>
+        <div class="payment-detail-row">
+          <div class="item-meta-title">Total Dibayar</div>
+          <div class="item-meta-title" data-payment-output="amount-paid">${currency(paymentSummary.amountPaid)}</div>
+        </div>
+        ${renderPaymentResult(paymentSummary)}
+      </div>
+    `;
+  }
+
+  return `
+    <div class="payment-detail-card mb-4">
+      <div class="payment-detail-row">
+        <div>
+          <div class="item-meta-title">Total Tagihan</div>
+          <div class="item-meta-sub">Masukkan nominal uang yang diterima kasir.</div>
+        </div>
+        <div class="item-meta-title">${currency(totals.subtotal)}</div>
+      </div>
+      <div class="payment-detail-row payment-detail-row-stack">
+        <label class="form-label mb-1">Uang Dibayarkan</label>
+        <div class="payment-input-wrap">
+          <span class="payment-input-prefix">Rp</span>
+          <input class="form-control payment-money-input" type="text" inputmode="numeric" placeholder="0" data-payment-input="cashPaid" value="${paymentDraft.cashPaid ? Number(paymentDraft.cashPaid).toLocaleString('id-ID') : ''}">
+        </div>
+      </div>
+      <div class="payment-detail-row">
+        <div class="item-meta-title">Total Dibayar</div>
+        <div class="item-meta-title" data-payment-output="amount-paid">${currency(paymentSummary.amountPaid)}</div>
+      </div>
+      ${renderPaymentResult(paymentSummary)}
+    </div>
+  `;
+};
+
+const renderInvoicePaymentRows = (transaction) => {
+  const amountPaid = Number(transaction.amountPaid ?? transaction.total ?? 0);
+  const cashAmount = Number(transaction.cashAmount || 0);
+  const nonCashAmount = Number(transaction.nonCashAmount || 0);
+  const dueAmount = Number(transaction.dueAmount || 0);
+  const changeAmount = Number(transaction.changeAmount || 0);
+
+  return `
+    <div class="invoice-row">
+      <div class="invoice-key">Metode Pembayaran</div>
+      <div class="invoice-value">${paymentMethodLabel(transaction.paymentMethod)}</div>
+    </div>
+    ${transaction.paymentMethod === 'split' ? `
+      <div class="invoice-row">
+        <div class="invoice-key">Tunai</div>
+        <div class="invoice-value">${currency(cashAmount)}</div>
+      </div>
+      <div class="invoice-row">
+        <div class="invoice-key">Non Tunai</div>
+        <div class="invoice-value">${currency(nonCashAmount)}</div>
+      </div>
+    ` : ''}
+    <div class="invoice-row">
+      <div class="invoice-key">Total Dibayar</div>
+      <div class="invoice-value">${currency(amountPaid)}</div>
+    </div>
+    <div class="invoice-row">
+      <div class="invoice-key">${dueAmount > 0 ? 'Kurang Bayar' : changeAmount > 0 ? 'Kembalian' : 'Status Pembayaran'}</div>
+      <div class="invoice-value">${dueAmount > 0 ? currency(dueAmount) : changeAmount > 0 ? currency(changeAmount) : paymentStatusLabel(transaction.paymentStatus)}</div>
+    </div>
+  `;
+};
 
 export const renderLoginView = () => `
   <div class="mobile-shell auth-shell">
@@ -108,7 +243,6 @@ export const renderHomeView = ({ user, summary, products, cartTotals }) => `
             <div style="font-size:28px;font-weight:700;line-height:1.2">Halo, ${user.name}</div>
             <div class="text-muted-fo mt-1">${dateTimeLong(new Date())}</div>
           </div>
-          <div class="brand-chip">FOLONI</div>
         </div>
 
         <div class="d-flex justify-content-between align-items-center mb-2">
@@ -229,7 +363,7 @@ export const renderProductFormView = ({ mode, product }) => `
   </div>
 `;
 
-export const renderCheckoutView = ({ cartItems, totals, paymentMethod }) => `
+export const renderCheckoutView = ({ cartItems, totals, paymentMethod, paymentDraft, paymentSummary }) => `
   <div class="mobile-shell">
     <div class="screen">
       ${topHeader({ title: 'Checkout', back: true, backRoute: '#/home' })}
@@ -244,18 +378,23 @@ export const renderCheckoutView = ({ cartItems, totals, paymentMethod }) => `
         </div>
 
         <div class="section-label">Dibayar Menggunakan</div>
-        <div class="mb-4">
-          ${['cash', 'qris']
+        <div class="mb-3">
+          ${paymentMethods
             .map(
               (method) => `
-                <div class="payment-option ${paymentMethod === method ? 'active' : ''}" data-payment-method="${method}">
+                <div class="payment-option ${paymentMethod === method.key ? 'active' : ''}" data-payment-method="${method.key}">
                   <div class="radio-circle"></div>
-                  <div>${method === 'cash' ? 'Tunai' : 'QRIS'}</div>
+                  <div class="payment-option-content">
+                    <div class="payment-option-label">${method.label}</div>
+                    <div class="payment-option-note">${method.note}</div>
+                  </div>
                 </div>
               `,
             )
             .join('')}
         </div>
+
+        ${renderPaymentFields({ totals, paymentMethod, paymentDraft, paymentSummary })}
 
         <button id="save-transaction" class="btn-primary-fo" ${!cartItems.length ? 'disabled' : ''}>Simpan Transaksi</button>
       </div>
@@ -297,10 +436,7 @@ export const renderInvoiceView = ({ transaction }) => `
             <div class="invoice-key">Kasir</div>
             <div class="invoice-value">${transaction.cashierName}</div>
           </div>
-          <div class="invoice-row">
-            <div class="invoice-key">Metode Pembayaran</div>
-            <div class="invoice-value">${transaction.paymentMethod.toUpperCase()}</div>
-          </div>
+          ${renderInvoicePaymentRows(transaction)}
 
           <div class="border-top my-3"></div>
 
@@ -347,7 +483,7 @@ export const renderInvoiceView = ({ transaction }) => `
   </div>
 `;
 
-export const renderAccountView = ({ user, settings, session }) => `
+export const renderAccountView = ({ user, settings }) => `
   <div class="mobile-shell">
     <div class="screen">
       ${topHeader({ title: 'Akun & Pengaturan', slim: true })}
@@ -356,7 +492,6 @@ export const renderAccountView = ({ user, settings, session }) => `
           <img src="${FOLONI_LOGO}" alt="Foloni" class="account-logo">
           <div style="font-size:18px;font-weight:700">${user.name}</div>
           <div class="text-muted-fo" style="font-size:13px">${user.email}</div>
-          <div class="mt-2 small text-muted-fo">Session aktif sampai ${dateTimeShort(session.expiresAt)}</div>
         </div>
 
         <form id="settings-form" class="form-card d-grid gap-3">

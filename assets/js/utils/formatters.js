@@ -28,3 +28,19 @@ export const compactNumber = (value = 0) =>
 
 export const capitalize = (value = '') =>
   value.charAt(0).toUpperCase() + value.slice(1);
+
+export const paymentMethodLabel = (value = '') => {
+  const key = String(value || '').toLowerCase();
+  const labels = {
+    cash: 'Tunai',
+    non_cash: 'Non Tunai',
+    split: 'Split Payment',
+    qris: 'QRIS',
+  };
+  return labels[key] || 'Tunai';
+};
+
+export const paymentStatusLabel = (value = 'paid') => {
+  const key = String(value || 'paid').toLowerCase();
+  return key === 'partial' ? 'Kurang Bayar' : 'Lunas';
+};

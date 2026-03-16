@@ -1,4 +1,4 @@
-import { currency, compactNumber, dateTimeShort } from '../utils/formatters.js';
+import { currency, compactNumber, dateTimeShort, paymentMethodLabel, paymentStatusLabel } from '../utils/formatters.js';
 
 export const topHeader = ({ title, back = false, subtitle = '', slim = false, backRoute = '#/home' }) => `
   <div class="top-header ${slim ? 'slim' : ''}">
@@ -102,7 +102,7 @@ export const historyRow = (transaction) => `
   <div class="history-item pointer" data-open-invoice="${transaction.id}">
     <div>
       <div class="item-meta-title">${transaction.invoiceNumber}</div>
-      <div class="item-meta-sub">${dateTimeShort(transaction.createdAt)} · ${transaction.paymentMethod.toUpperCase()}</div>
+      <div class="item-meta-sub">${dateTimeShort(transaction.createdAt)} · ${paymentMethodLabel(transaction.paymentMethod)} · ${paymentStatusLabel(transaction.paymentStatus)}</div>
     </div>
     <div class="text-end">
       <div class="item-meta-title">${currency(transaction.total)}</div>

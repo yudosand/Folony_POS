@@ -5,6 +5,7 @@ import { cartService } from './services/cart.service.js';
 import { transactionService } from './services/transaction.service.js';
 import { invoiceService } from './services/invoice.service.js';
 import { fileToDataUrl } from './utils/helpers.js';
+import { currency } from './utils/formatters.js';
 import {
   renderLoginView,
   renderRegisterView,
@@ -19,9 +20,16 @@ import {
 
 const appRoot = document.getElementById('app');
 
+const createEmptyPaymentDraft = () => ({
+  cashPaid: '',
+  splitCash: '',
+  splitNonCash: '',
+});
+
 const state = {
-  paymentMethod: 'qris',
+  paymentMethod: 'cash',
   homeSearch: '',
+  paymentDraft: createEmptyPaymentDraft(),
 };
 
 const navigate = (route, options = {}) => {
@@ -140,10 +148,13 @@ const render = () => {
       }
       break;
     case 'checkout':
+      const checkoutTotals = cartService.getTotals();
       appRoot.innerHTML = renderCheckoutView({
         cartItems: cartService.list(),
-        totals: cartService.getTotals(),
+        totals: checkoutTotals,
         paymentMethod: state.paymentMethod,
+        paymentDraft: state.paymentDraft,
+        paymentSummary: getCheckoutPaymentSummary(checkoutTotals.subtotal),
       });
       bindSharedEvents();
       bindCheckoutEvents();
@@ -357,6 +368,72 @@ const formatRupiahInputValue = (value = '') => {
   return digits ? Number(digits).toLocaleString('id-ID') : '';
 };
 
+const getCheckoutPaymentSummary = (total = 0) => {
+  const grandTotal = Number(total || 0);
+
+  if (state.paymentMethod === 'non_cash') {
+    return {
+      cashAmount: 0,
+      nonCashAmount: grandTotal,
+      amountPaid: grandTotal,
+      changeAmount: 0,
+      dueAmount: 0,
+      paymentStatus: 'paid',
+    };
+  }
+
+  if (state.paymentMethod === 'split') {
+    const cashAmount = Number(state.paymentDraft.splitCash || 0);
+    const nonCashAmount = Number(state.paymentDraft.splitNonCash || 0);
+    const amountPaid = cashAmount + nonCashAmount;
+    return {
+      cashAmount,
+      nonCashAmount,
+      amountPaid,
+      changeAmount: Math.max(amountPaid - grandTotal, 0),
+      dueAmount: Math.max(grandTotal - amountPaid, 0),
+      paymentStatus: amountPaid >= grandTotal ? 'paid' : 'partial',
+    };
+  }
+
+  const cashAmount = Number(state.paymentDraft.cashPaid || 0);
+  return {
+    cashAmount,
+    nonCashAmount: 0,
+    amountPaid: cashAmount,
+    changeAmount: Math.max(cashAmount - grandTotal, 0),
+    dueAmount: Math.max(grandTotal - cashAmount, 0),
+    paymentStatus: cashAmount >= grandTotal ? 'paid' : 'partial',
+  };
+};
+
+const updateCheckoutSummaryUi = () => {
+  const summary = getCheckoutPaymentSummary(cartService.getTotals().subtotal);
+  const resultLabel = summary.dueAmount > 0 ? 'Kurang Bayar' : summary.changeAmount > 0 ? 'Kembalian' : 'Status Pembayaran';
+  const resultValue = summary.dueAmount > 0
+    ? currency(summary.dueAmount)
+    : summary.changeAmount > 0
+      ? currency(summary.changeAmount)
+      : 'Lunas';
+
+  document.querySelectorAll('[data-payment-output="amount-paid"]').forEach((element) => {
+    element.textContent = currency(summary.amountPaid);
+  });
+
+  document.querySelectorAll('[data-payment-output="result-label"]').forEach((element) => {
+    element.textContent = resultLabel;
+  });
+
+  document.querySelectorAll('[data-payment-output="result-value"]').forEach((element) => {
+    element.textContent = resultValue;
+  });
+};
+
+const resetCheckoutPaymentState = () => {
+  state.paymentMethod = 'cash';
+  state.paymentDraft = createEmptyPaymentDraft();
+};
+
 const bindProductFormEvents = () => {
   const form = document.getElementById('product-form');
   if (!form) return;
@@ -433,18 +510,33 @@ const bindCheckoutEvents = () => {
     });
   });
 
+  document.querySelectorAll('[data-payment-input]').forEach((input) => {
+    input.addEventListener('input', (event) => {
+      const key = event.target.dataset.paymentInput;
+      const rawValue = digitsOnly(event.target.value);
+      state.paymentDraft[key] = rawValue;
+      event.target.value = formatRupiahInputValue(rawValue);
+      updateCheckoutSummaryUi();
+    });
+  });
+
+  updateCheckoutSummaryUi();
+
   document.getElementById('save-transaction')?.addEventListener('click', () => {
     try {
       const session = requireAuth();
       if (!session) return;
 
+      const totals = cartService.getTotals();
       const transaction = transactionService.create({
         user: session.user,
         paymentMethod: state.paymentMethod,
+        paymentDetail: getCheckoutPaymentSummary(totals.subtotal),
         cartItems: cartService.list(),
         settings: storageService.getSettings(),
       });
 
+      resetCheckoutPaymentState();
       showToast('Transaksi berhasil disimpan.', 'success');
       navigate(`#/invoice/${transaction.id}`);
     } catch (error) {

@@ -18,7 +18,42 @@ const createInvoiceNumber = () => {
   return invoiceNumber;
 };
 
-const create = ({ user, paymentMethod, cartItems, settings }) => {
+const normalizePayment = (paymentMethod, subtotal, paymentDetail = {}) => {
+  const safeTotal = Number(subtotal || 0);
+  let cashAmount = Number(paymentDetail.cashAmount || 0);
+  let nonCashAmount = Number(paymentDetail.nonCashAmount || 0);
+  let amountPaid = Number(paymentDetail.amountPaid || 0);
+
+  if (paymentMethod === 'non_cash') {
+    nonCashAmount = safeTotal;
+    amountPaid = safeTotal;
+    cashAmount = 0;
+  }
+
+  if (paymentMethod === 'cash') {
+    cashAmount = amountPaid || cashAmount;
+    nonCashAmount = 0;
+    amountPaid = cashAmount;
+  }
+
+  if (paymentMethod === 'split') {
+    amountPaid = cashAmount + nonCashAmount;
+  }
+
+  const dueAmount = Math.max(safeTotal - amountPaid, 0);
+  const changeAmount = Math.max(amountPaid - safeTotal, 0);
+
+  return {
+    cashAmount,
+    nonCashAmount,
+    amountPaid,
+    dueAmount,
+    changeAmount,
+    paymentStatus: dueAmount > 0 ? 'partial' : 'paid',
+  };
+};
+
+const create = ({ user, paymentMethod, paymentDetail = {}, cartItems, settings }) => {
   if (!cartItems.length) {
     throw new Error('Keranjang masih kosong.');
   }
@@ -39,12 +74,19 @@ const create = ({ user, paymentMethod, cartItems, settings }) => {
   });
 
   const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
+  const payment = normalizePayment(paymentMethod, subtotal, paymentDetail);
 
   const transaction = {
     id: uuid('trx'),
     invoiceNumber: createInvoiceNumber(),
     cashierName: user.name,
     paymentMethod,
+    paymentStatus: payment.paymentStatus,
+    cashAmount: payment.cashAmount,
+    nonCashAmount: payment.nonCashAmount,
+    amountPaid: payment.amountPaid,
+    changeAmount: payment.changeAmount,
+    dueAmount: payment.dueAmount,
     subtotal,
     total: subtotal,
     items,

@@ -46,18 +46,20 @@ assert.equal(totals.subtotal, 3000);
 
 const transaction = transactionService.create({
   user: session.user,
-  paymentMethod: 'qris',
+  paymentMethod: 'non_cash',
+  paymentDetail: { nonCashAmount: 3000 },
   cartItems: cartService.list(),
   settings: storageService.getSettings(),
 });
 
 assert.ok(transaction.invoiceNumber.startsWith('INV'));
 assert.equal(transaction.total, 3000);
+assert.equal(transaction.paymentStatus, 'paid');
+assert.equal(transaction.nonCashAmount, 3000);
 assert.equal(cartService.list().length, 0);
 assert.equal(productService.getById(newProduct.id).stock, 3);
 
 console.log('Smoke tests passed.');
-
 
 // front-card qty scenario
 const sampleProduct = productService.list()[0];
@@ -80,3 +82,34 @@ const instantProduct = productService.create({
   image: './assets/img/product-generic.svg',
 });
 assert.equal(productService.getById(instantProduct.id)?.name, 'Produk Instant Muncul');
+
+// split payment persists correctly
+cartService.addItem(instantProduct.id);
+const splitTransaction = transactionService.create({
+  user: session.user,
+  paymentMethod: 'split',
+  paymentDetail: {
+    cashAmount: 1000,
+    nonCashAmount: 2000,
+  },
+  cartItems: cartService.list(),
+  settings: storageService.getSettings(),
+});
+assert.equal(splitTransaction.amountPaid, 3000);
+assert.equal(splitTransaction.cashAmount, 1000);
+assert.equal(splitTransaction.nonCashAmount, 2000);
+assert.equal(splitTransaction.paymentStatus, 'paid');
+
+// partial cash payment is allowed
+cartService.addItem(sampleProduct.id);
+const partialTransaction = transactionService.create({
+  user: session.user,
+  paymentMethod: 'cash',
+  paymentDetail: {
+    cashAmount: 1000,
+  },
+  cartItems: cartService.list(),
+  settings: storageService.getSettings(),
+});
+assert.equal(partialTransaction.paymentStatus, 'partial');
+assert.ok(partialTransaction.dueAmount > 0);
